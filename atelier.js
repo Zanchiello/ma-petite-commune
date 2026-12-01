@@ -32,6 +32,19 @@
   const nf = (v, d = 0) => v == null || Number.isNaN(v) ? "–" : Number(v).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
   const fu = (v, i) => nf(v, i.d) + " " + i.u;
 
+  // Mesure du texte avec les vraies polices du site (chargées avant le premier aperçu), pour couper les lignes trop longues
+  const ctx = document.createElement("canvas").getContext("2d");
+  const larg = (t, police) => { ctx.font = police; return ctx.measureText(t).width * 1.03; };
+  function lignes(t, police, max) {
+    const out = []; let cur = "";
+    String(t).split(" ").forEach(m => { const essai = cur ? cur + " " + m : m; if (cur && larg(essai, police) > max) { out.push(cur); cur = m; } else cur = essai; });
+    if (cur) out.push(cur); return out;
+  }
+  const bloc = (ls, x, y, lh, attrs) => `<text x="${x}" y="${y}" ${attrs}>` + ls.map((l, i) => `<tspan x="${x}" dy="${i ? lh : 0}">${esc(l)}</tspan>`).join("") + `</text>`;
+  // Graduations « rondes » : pas de 1, 2, 2,5 ou 5 × 10^n
+  function pasRond(r) { const p = Math.pow(10, Math.floor(Math.log10(r))), f = r / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
+  const decimales = p => Math.abs(p - Math.round(p)) < 1e-9 ? 0 : Math.abs(p * 10 - Math.round(p * 10)) < 1e-9 ? 1 : 2;
+
   let C = null, COM = null;   // COM : commune choisie {n, c, dc, p, s, v}
   const DEP = {};             // fichiers par département, chargés à la demande
   const sels = ["at-ind", "at-forme", "at-per", "at-strate", "at-de", "at-a", "at-ref"].map($);
@@ -64,6 +77,29 @@
     const titre = I.t + (carto ? "" : unec ? " · " + COM.n : E.ref === "moy" ? ", moyenne des communes" : " de la commune médiane");
     const sous = (carto ? (E.ref === "moy" ? "Moyenne" : "Médiane") + " des communes de chaque département · " + E.b : perNom(E) + " · " + (E.a === E.b ? E.a : E.a + "-" + E.b)) + " · " + (unec ? "comparée aux " + STRATE[E.st] : STRATE[E.st]);
     let corps = "", cle = "";
+    // En-tête : le titre, le sous-titre et la définition passent à la ligne au lieu de déborder de la page
+    const LG = 515;
+    // d'abord sur une ligne en réduisant un peu le corps, sinon sur deux lignes
+    let tt = 25, tl = [];
+    const essais = [[25, 1], [24, 1], [23, 1], [22, 1], [25, 2], [22, 2], [20, 2], [18, 2]];
+    for (const [t, max] of essais) { tt = t; tl = lignes(titre, `600 ${t}px Besley`, LG); if (tl.length <= max) break; }
+    const th = Math.round(tt * 1.16);
+    let yh = 152 + (tl.length - 1) * th;
+    const enTete = [bloc(tl, 40, 152, th, `font-family="Besley" font-weight="600" font-size="${tt}" fill="${BLEU}"`)];
+    const sl = lignes(sous, "400 11.5px 'Work Sans'", LG); yh += 24;
+    enTete.push(bloc(sl, 40, yh, 15, `font-family="Work Sans" font-size="11.5" fill="${GRIS}"`)); yh += (sl.length - 1) * 15;
+    const dl = lignes(I.def, "italic 400 10.5px 'Work Sans'", LG); yh += 18;
+    enTete.push(bloc(dl, 40, yh, 14, `font-family="Work Sans" font-style="italic" font-size="10.5" fill="${GRIS}"`)); yh += (dl.length - 1) * 14;
+    const dy = yh - 194;   // décalage vertical de tout le corps de page
+    // Pied de page : construit depuis le bas, il remonte s'il prend plus de lignes
+    const date = new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+    const P9 = "400 9px 'Work Sans'";
+    const piedL = lignes("Source : DGFiP, comptes individuels des communes (budget principal) ; calculs Ma Petite Commune, d'après les données d'Observer.", P9, LG)
+      .concat(lignes((E.ref === "moy" ? "Moyennes simples" : "Médianes") + " des communes de 200 à 3 500 hab. suivies par Observer. Départements de moins de 10 communes non représentés.", P9, LG));
+    const site = "commentseportentlesfinancesdemapetitecommune.com · téléchargé le " + date;
+    const yp0 = 826 - piedL.length * 13, sep = yp0 - 18, bas = sep - 12;
+    const pied = `<path d="M40 ${sep}H555" stroke="${BLEU}" stroke-opacity=".15"/>` + bloc(piedL, 40, yp0, 13, `font-family="Work Sans" font-size="9" fill="${GRIS}"`)
+      + `<text x="40" y="826" font-family="Work Sans" font-weight="700" font-size="9" fill="${BLEU}">${esc(site)}</text>`;
     if (!carto) {
       const s = serie(E), ok = s.filter(v => v != null);
       const v1 = s[s.length - 1], v0 = s[0];
@@ -71,32 +107,39 @@
         const dlt = v1 - v0, pct = I.u === "€" ? Math.round(dlt / v0 * 100) : null;
         const txt = (dlt >= 0 ? "+" : "−") + (I.u === "%" ? nf(Math.abs(dlt), 1) + " point" + (Math.abs(dlt) >= 2 ? "s" : "") : nf(Math.abs(dlt), I.d) + " " + I.u) + (pct != null ? " (" + (pct >= 0 ? "+" : "−") + Math.abs(pct) + " %)" : "") + " depuis " + E.a;
         const bon = I.sens === 0 ? null : (dlt * I.sens > 0);
-        cle = `<text x="40" y="264" font-family="Work Sans" font-size="12.5" fill="${GRIS}">en ${E.b} · <tspan font-weight="800" fill="${bon == null ? BLEU : bon ? SAUGE_T : TERRA_T}">${dlt >= 0 ? "▲" : "▼"} ${esc(txt)}</tspan></text>`;
+        cle = `<text x="40" y="${264 + dy}" font-family="Work Sans" font-size="12.5" fill="${GRIS}">en ${E.b} · <tspan font-weight="800" fill="${bon == null ? BLEU : bon ? SAUGE_T : TERRA_T}">${dlt >= 0 ? "▲" : "▼"} ${esc(txt)}</tspan></text>`;
       }
-      corps += `<text x="40" y="238" font-family="Besley" font-weight="600" font-size="54" fill="${TERRA_T}">${esc(fu(v1, I))}</text>` + cle;
+      corps += `<text x="40" y="${238 + dy}" font-family="Besley" font-weight="600" font-size="54" fill="${TERRA_T}">${esc(fu(v1, I))}</text>` + cle;
       // graphique
-      const x0 = 70, x1 = 545, y0 = 300, y1 = 640, n = s.length;
-      const med = unec ? mediane(E) : null, tousV = ok.concat(med ? med.filter(v => v != null) : []);
-      const lo0 = Math.min(...tousV), hi0 = Math.max(...tousV), pad = (hi0 - lo0) * 0.25 || Math.abs(hi0) * 0.1 || 1;
-      const lo = E.forme === "barres" ? 0 : Math.max(0, lo0 - pad), hi = hi0 + pad;
+      const med = unec ? mediane(E) : null;
+      const x0 = 70, x1 = 545, y0 = 300 + dy, y1 = Math.min(640 + dy, bas - (med ? 60 : 26)), n = s.length;
+      const tousV = ok.concat(med ? med.filter(v => v != null) : []);
+      const lo0 = Math.min(...tousV), hi0 = Math.max(...tousV), pad = (hi0 - lo0) * 0.12 || Math.abs(hi0) * 0.1 || 1;
+      // l'axe part de zéro pour les barres ; les valeurs négatives (épargne brute d'une commune, par ex.) restent visibles
+      let lo = E.forme === "barres" ? Math.min(0, lo0 - pad) : lo0 >= 0 ? Math.max(0, lo0 - pad) : lo0 - pad, hi = E.forme === "barres" ? Math.max(0, hi0 + pad) : hi0 + pad;
+      const pas = pasRond((hi - lo) / 5 || 1); lo = Math.floor(lo / pas + 1e-9) * pas; hi = Math.ceil(hi / pas - 1e-9) * pas;
       const X = i => n === 1 ? (x0 + x1) / 2 : x0 + 20 + i * ((x1 - x0 - 40) / (n - 1)), Y = v => y1 - (v - lo) / (hi - lo || 1) * (y1 - y0);
-      for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4, y = Y(v); corps += `<path d="M${x0} ${y.toFixed(1)}H${x1}" stroke="${BLEU}" stroke-opacity="${k ? .08 : .35}" stroke-width="1"/><text x="${x0 - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-family="Work Sans" font-size="10" fill="${GRIS}">${nf(v, I.u === "€" ? 0 : 1)}</text>`; }
+      const nGrad = Math.round((hi - lo) / pas), dGrad = decimales(pas);
+      for (let k = 0; k <= nGrad; k++) { const v = lo + pas * k, y = Y(v), zero = Math.abs(v) < 1e-9 || k === 0; corps += `<path d="M${x0} ${y.toFixed(1)}H${x1}" stroke="${BLEU}" stroke-opacity="${zero ? .35 : .08}" stroke-width="1"/><text x="${x0 - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-family="Work Sans" font-size="10" fill="${GRIS}">${nf(v, dGrad)}</text>`; }
       s.forEach((v, i) => corps += `<text x="${X(i).toFixed(1)}" y="${y1 + 18}" text-anchor="middle" font-family="Work Sans" font-weight="700" font-size="10.5" fill="${GRIS}">${E.a + i}</text>`);
-      if (med) { const pm = med.map((v, i) => v == null ? null : `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).filter(Boolean).join(" ");
+      if (med) { const wn = larg(COM.n, "700 10px 'Work Sans'"), labM = (E.ref === "moy" ? "Moyenne" : "Médiane") + " des " + STRATE[E.st] + ", France",
+          deux = x0 + 62 + wn + larg(labM, "400 10px 'Work Sans'") > 555, lx = deux ? x0 - 32 - wn : x0, ly = deux ? y1 + 56 : y1 + 40, pm =med.map((v, i) => v == null ? null : `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).filter(Boolean).join(" ");
         corps += `<polyline class="at-m" points="${pm}" fill="none" stroke="${GRIS}" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>`
           + `<rect x="${x0}" y="${y1 + 32}" width="14" height="8" rx="2" fill="${E.forme === "barres" ? SAUGE : SAUGE_T}"/><text x="${x0 + 20}" y="${y1 + 40}" font-family="Work Sans" font-weight="700" font-size="10" fill="${BLEU}">${esc(COM.n)}</text>`
-          + `<path d="M${x0 + 30 + COM.n.length * 6} ${y1 + 36}H${x0 + 54 + COM.n.length * 6}" stroke="${GRIS}" stroke-width="2" stroke-dasharray="5 4"/><text x="${x0 + 60 + COM.n.length * 6}" y="${y1 + 40}" font-family="Work Sans" font-size="10" fill="${GRIS}">${E.ref === "moy" ? "Moyenne" : "Médiane"} des ${esc(STRATE[E.st])}, France</text>`; }
+          + `<path d="M${(lx + 32 + wn).toFixed(1)} ${ly - 4}H${(lx + 56 + wn).toFixed(1)}" stroke="${GRIS}" stroke-width="2" stroke-dasharray="5 4"/><text x="${(lx + 62 + wn).toFixed(1)}" y="${ly}" font-family="Work Sans" font-size="10" fill="${GRIS}">${esc(labM)}</text>`; }
       if (E.forme === "barres") {
         const bw = Math.min(46, (x1 - x0 - 40) / n * 0.62);
-        s.forEach((v, i) => { if (v == null) return; const y = Y(v), last = i === n - 1;
-          corps += `<rect class="at-b" style="--k:${i}" x="${(X(i) - bw / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${(y1 - y).toFixed(1)}" rx="4" fill="${last ? TERRA : SAUGE}"/>`
-            + `<text class="at-t" x="${X(i).toFixed(1)}" y="${(y - 7).toFixed(1)}" text-anchor="middle" font-family="Work Sans" font-weight="800" font-size="10.5" fill="${last ? TERRA_T : BLEU}">${nf(v, I.d)}</text>`; });
+        s.forEach((v, i) => { if (v == null) return; const y = Y(v), z = Y(0), last = i === n - 1;
+          corps += `<rect class="at-b" style="--k:${i}" x="${(X(i) - bw / 2).toFixed(1)}" y="${Math.min(y, z).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.abs(z - y).toFixed(1)}" rx="4" fill="${last ? TERRA : SAUGE}"/>`
+            + `<text class="at-t" x="${X(i).toFixed(1)}" y="${(v < 0 ? y + 15 : y - 7).toFixed(1)}" text-anchor="middle" font-family="Work Sans" font-weight="800" font-size="10.5" fill="${last ? TERRA_T : BLEU}">${nf(v, I.d)}</text>`; });
       } else {
+        // un point plus bas que ses deux voisins (un « creux ») porte son étiquette en dessous, pour ne pas la poser sur la courbe
+        const creux = i => { const a = s[i - 1], b = s[i + 1], v = s[i]; return a != null && b != null && v < a && v < b; };
         const pts = s.map((v, i) => v == null ? null : `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).filter(Boolean).join(" ");
         corps += `<polyline class="at-l" pathLength="1" points="${pts}" fill="none" stroke="${SAUGE_T}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>`;
         s.forEach((v, i) => { if (v == null) return; const last = i === n - 1;
           corps += `<circle class="at-p" style="--k:${i}" cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${last ? 6 : 4}" fill="${last ? TERRA : SAUGE_T}"/>`
-            + `<text class="at-t" x="${X(i).toFixed(1)}" y="${(Y(v) - 11).toFixed(1)}" text-anchor="middle" font-family="Work Sans" font-weight="800" font-size="10.5" fill="${last ? TERRA_T : BLEU}">${nf(v, I.d)}</text>`; });
+            + `<text class="at-t" x="${X(i).toFixed(1)}" y="${(creux(i) ? Y(v) + (last ? 21 : 19) : Y(v) - (last ? 13 : 11)).toFixed(1)}" text-anchor="middle" font-family="Work Sans" font-weight="800" font-size="10.5" fill="${last ? TERRA_T : BLEU}">${nf(v, I.d)}</text>`; });
       }
     } else {
       const yi = E.b - 2018, v = DEPV(E)[E.st][yi];
@@ -106,22 +149,22 @@
       const cls = x => x == null ? "#D3D3D3" : SC[qt.filter(t => x > t).length];
       const paires = C.geo.map((g, k) => [g.n, v[k]]).filter(p => p[1] != null).sort((p, q) => q[1] - p[1]);
       const med = paires.map(p => p[1]).sort((p, q) => p - q)[Math.floor(paires.length / 2)];
-      corps += `<text x="40" y="236" font-family="Besley" font-weight="600" font-size="22" fill="${BLEU}">De ${esc(fu(paires[paires.length - 1][1], E.I))} à ${esc(fu(paires[0][1], E.I))}</text><text x="40" y="258" font-family="Work Sans" font-size="12" fill="${GRIS}">entre départements en ${E.b} ; département médian : ${esc(fu(med, E.I))}</text>`;
+      corps += `<text x="40" y="${236 + dy}" font-family="Besley" font-weight="600" font-size="22" fill="${BLEU}">De ${esc(fu(paires[paires.length - 1][1], E.I))} à ${esc(fu(paires[0][1], E.I))}</text><text x="40" y="${258 + dy}" font-family="Work Sans" font-size="12" fill="${GRIS}">entre départements en ${E.b} ; département médian : ${esc(fu(med, E.I))}</text>`;
       if (E.forme === "carte") {
-        corps += `<svg x="40" y="285" width="515" height="420" viewBox="0 0 622 597">` + C.geo.map((g, k) => `<path class="at-d" style="--k:${(k % 12)}" d="${g.p}" fill="${cls(v[k])}" stroke="${CREME}" stroke-width="1"/>`).join("") + `</svg>`;
+        const my = 285 + dy, mh = Math.min(420, bas - 42 - my);
+        corps += `<svg x="40" y="${my}" width="515" height="${mh}" viewBox="0 0 622 597">` + C.geo.map((g, k) => `<path class="at-d" style="--k:${(k % 12)}" d="${g.p}" fill="${cls(v[k])}" stroke="${CREME}" stroke-width="1"/>`).join("") + `</svg>`;
         const lim = [tous[0], ...qt, tous[tous.length - 1]];
-        SC.forEach((c, k) => { const x = 40 + k * 103; corps += `<rect x="${x}" y="716" width="12" height="12" rx="2" fill="${c}"/><text x="${x + 17}" y="726" font-family="Work Sans" font-size="9.5" fill="${GRIS}">${nf(lim[k], E.I.d)} à ${nf(lim[k + 1], E.I.d)} ${E.I.u}</text>`; });
-        corps += `<text x="40" y="746" font-family="Work Sans" font-size="9.5" fill="${GRIS}">Gris : moins de 10 communes suivies. Échelle commune aux années ${E.I.debut || 2018} à 2025.</text>`;
+        SC.forEach((c, k) => { const x = 40 + k * 103; corps += `<rect x="${x}" y="${my + mh + 11}" width="12" height="12" rx="2" fill="${c}"/><text x="${x + 17}" y="${my + mh + 21}" font-family="Work Sans" font-size="9.5" fill="${GRIS}">${nf(lim[k], E.I.d)} à ${nf(lim[k + 1], E.I.d)} ${E.I.u}</text>`; });
+        corps += `<text x="40" y="${my + mh + 41}" font-family="Work Sans" font-size="9.5" fill="${GRIS}">Gris : moins de 10 communes suivies. Échelle commune aux années ${E.I.debut || 2018} à 2025.</text>`;
       } else {
         const haut = paires.slice(0, 10), bas = paires.slice(-10).reverse(), mx = paires[0][1];
-        const col = (liste, x, lab, coul) => { let o = `<text x="${x}" y="300" font-family="Work Sans" font-weight="800" font-size="12" fill="${BLEU}">${lab}</text>`;
-          liste.forEach(([n, val], i) => { const y = 322 + i * 38, w = Math.max(4, val / mx * 170);
+        const col = (liste, x, lab, coul) => { let o = `<text x="${x}" y="${300 + dy}" font-family="Work Sans" font-weight="800" font-size="12" fill="${BLEU}">${lab}</text>`;
+          liste.forEach(([n, val], i) => { const y = 322 + dy + i * 38, w = Math.max(4, val / mx * 170);
             o += `<text x="${x}" y="${y}" font-family="Work Sans" font-size="11.5" fill="${BLEU}">${i + 1}. ${esc(n)}</text><rect class="at-c" style="--k:${i}" x="${x}" y="${y + 6}" width="${w.toFixed(1)}" height="10" rx="3" fill="${coul}"/><text x="${x + w + 6}" y="${y + 15}" font-family="Work Sans" font-weight="800" font-size="10.5" fill="${BLEU}">${nf(val, E.I.d)}</text>`; });
           return o; };
         corps += col(haut, 40, "Les 10 plus élevés", TERRA) + col(bas, 310, "Les 10 plus bas", SAUGE);
       }
     }
-    const date = new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
     const logo = document.querySelector(".pl-brand svg").innerHTML;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${fontesCss ? `<style>${fontesCss}</style>` : ""}
 <rect width="${W}" height="${H}" fill="#FFFFFF"/><rect width="${W}" height="78" fill="${BLEU}"/>
@@ -129,14 +172,9 @@
 <text x="128" y="37" font-family="Montserrat" font-weight="800" font-size="11" fill="${CREME}">Ma Petite</text><text x="128" y="51" font-family="Montserrat" font-weight="800" font-size="11" fill="${CREME}">Commune</text>
 <text x="${W - 36}" y="44" text-anchor="end" font-family="Work Sans" font-weight="700" font-size="10" fill="${SAFRAN}">Les finances locales, en clair</text>
 <text x="40" y="120" font-family="Work Sans" font-weight="800" font-size="10.5" letter-spacing="1.6" fill="${TERRA_T}">${esc(FORME[E.forme].toUpperCase())}</text>
-<text x="40" y="152" font-family="Besley" font-weight="600" font-size="25" fill="${BLEU}">${esc(titre)}</text>
-<text x="40" y="176" font-family="Work Sans" font-size="11.5" fill="${GRIS}">${esc(sous)}</text>
-<text x="40" y="194" font-family="Work Sans" font-style="italic" font-size="10.5" fill="${GRIS}">${esc(I.def)}</text>
+${enTete.join("")}
 ${corps}
-<path d="M40 778H555" stroke="${BLEU}" stroke-opacity=".15"/>
-<text x="40" y="796" font-family="Work Sans" font-size="9" fill="${GRIS}">Source : DGFiP, comptes individuels des communes (budget principal) ; calculs Ma Petite Commune, d'après les données d'Observer.</text>
-<text x="40" y="810" font-family="Work Sans" font-size="9" fill="${GRIS}">${E.ref === "moy" ? "Moyennes simples" : "Médianes"} des communes de 200 à 3 500 hab. suivies par Observer. Départements de moins de 10 communes non représentés.</text>
-<text x="40" y="826" font-family="Work Sans" font-weight="700" font-size="9" fill="${BLEU}">commentseportentlesfinancesdemapetitecommune.com · téléchargé le ${esc(date)}</text>
+${pied}
 </svg>`;
   }
 
@@ -271,6 +309,8 @@ ${corps}
     zone.querySelectorAll("[data-fmt]").forEach(b => b.addEventListener("click", () => exporter(b.dataset.fmt, b)));
     // la feuille ne se construit qu'à l'arrivée de la section, pour qu'on voie l'animation
     const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); apercu(); } }, { threshold: 0.25 });
-    io.observe($("at-feuille"));
+    // les largeurs de texte se mesurent avec les vraies polices : on attend qu'elles soient chargées
+    const polices = ["600 25px Besley", "400 11.5px 'Work Sans'", "italic 400 10.5px 'Work Sans'", "700 10px 'Work Sans'"];
+    Promise.all(polices.map(f => document.fonts ? document.fonts.load(f) : null)).catch(() => {}).then(() => io.observe($("at-feuille")));
   }).catch(() => { $("at-msg").textContent = "Les données n'ont pas pu être chargées."; });
 })();
