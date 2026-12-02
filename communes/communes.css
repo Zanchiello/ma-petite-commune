@@ -28,3 +28,10 @@
 .cm-src{font-size:13.5px;opacity:.8;margin-top:24px}
 [data-theme=dark] .cm-btn.p{background:#F5F1E8;color:#172E3A;border-color:#F5F1E8}
 @media (prefers-reduced-motion:reduce){.cm-trait{animation:none;stroke-dashoffset:0}}
+
+.cm-deps{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.cm-deps a{display:flex;flex-direction:column;gap:2px;padding:16px 18px;border-radius:16px;background:var(--pl-card,#fff);border:1px solid rgba(23,46,58,.12);text-decoration:none;color:inherit;transition:transform .2s,box-shadow .2s}
+.cm-deps a:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(23,46,58,.15)}
+.cm-deps b{font-family:var(--pl-display);font-size:24px}.cm-deps small{opacity:.75}
+.cm .cm-deps{padding:0!important;margin:8px 0 18px!important}.cm .cm-deps li{margin:0}.cm .cm-deps a,.cm .cm-deps a *{background-image:none!important;text-decoration:none!important}.cm .cm-deps a:hover b{color:#8A5043}
+.cm-plein .dk-corps{grid-column:1/-1;max-width:none}.cm .cm-liste{display:grid!important}
