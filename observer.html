@@ -520,6 +520,7 @@ body .chk input,body .yctl input[type=range]{accent-color:#D77D68}
     </div>
     <div class="bar" id="rap-bar">
       <button type="button" id="fiche-btn">Fiche A4 imprimable</button>
+      <a id="page-link" hidden href="#" style="display:inline-flex;align-items:center;font:inherit;color:var(--series-1);border:1px solid var(--series-1);border-radius:8px;padding:6px 12px;text-decoration:none;font-weight:600">Page de la commune</a>
       <a id="vases-link" href="vases-communicants.html" style="display:inline-flex;align-items:center;font:inherit;color:var(--series-1);border:1px solid var(--series-1);border-radius:8px;padding:6px 12px;text-decoration:none;font-weight:600">Simuler son budget dans les vases communicants</a>
       <a id="rap-link" href="autre-chose.html#prediag" style="display:inline-flex;align-items:center;font:inherit;color:#fff;background:var(--series-1);border-radius:8px;padding:7px 12px;text-decoration:none;font-weight:600">Recevoir le pré-diagnostic gratuit →</a><span class="hint" id="rap-zone">Deux pages par e-mail. Sur place dans le Gard et l'Hérault, en visio ailleurs. <a href="offre.html" style="color:var(--series-1)">L'offre et les prix</a></span><button type="button" id="rap-btn" disabled hidden>Générer le rapport Word</button><span hidden><label class="chk" id="rap-llm-w"><input type="checkbox" id="rap-llm"> Narration</label><span class="hint" id="rap-msg"></span></span><script>document.getElementById("rap-link").addEventListener("click",function(){var a=this;try{var d={sujet:"prediag",commune:a.dataset.n||"",code:a.dataset.c||"",dep:a.dataset.d||""};sessionStorage.setItem("pellucid-demande",JSON.stringify(d));if(d.commune)localStorage.setItem("pellucid-commune",d.commune);}catch(e){}});</script>
     </div>
@@ -1961,8 +1962,10 @@ const rapScore = c => c ? RAW.score[c.i * NY + NY - 1] : NaN;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let pdClosed = false;
 try { pdClosed = sessionStorage.getItem('pellucid-pd-ferme') === '1'; } catch (e) {}
+// Départements dont les communes ont une page statique (outils/pages-communes.py)
+const PAGES_DEP = new Set(['34']);
 function updatePdBar() {
-  const bar = $('pd-bar'), c = st.sel; const vl = $('vases-link'); if (vl && c) vl.href = 'vases-communicants.html#commune-' + c.c;
+  const bar = $('pd-bar'), c = st.sel; const vl = $('vases-link'); if (vl && c) vl.href = 'vases-communicants.html#commune-' + c.c; const pg = $('page-link'); if (pg) { const ok = c && PAGES_DEP.has(c.c.slice(0, 2)); pg.hidden = !ok; if (ok) pg.href = 'communes/' + c.n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + c.c + '.html'; }
   if (!bar) return;
   const on = !!c && !!st.userSel && !pdClosed; bar.hidden = !on; document.body.classList.toggle('pd-on', on); if (!c) return;
   $('pd-name').textContent = `${c.n} · ${c.d}`;
