@@ -4,9 +4,9 @@
   const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const nf = v => Math.round(v).toLocaleString("fr-FR");
   const tabs = [$("t-carte"), $("t-abo")], pans = [$("p-carte"), $("p-abo")];
-  let mode = 0, q = 0, affiche = 0, raf = 0;
-  // Tarifs du 2026-12-02 : −100 € sur chaque prestation ; formule groupée de début de mandat retirée
-  const P = { diag: 290, plan: 190, pres: 100, dossier: 400, suivi: 190 };
+  let mode = 0, affiche = 0, raf = 0;
+  // Tarifs au 2026-12-02 (soir) : diagnostic 190 €, plan 190 €, présentation 100 €, suivi 490 €/an ; ni pack ni dossier de subvention
+  const P = { diag: 190, plan: 190, pres: 100, suivi: 490 };
   const sol = () => $("o-sol").checked ? 0.5 : 1;
   const choisir = k => { mode = k; z.dataset.mode = k ? "abo" : "carte";
     tabs.forEach((t, i) => { t.setAttribute("aria-selected", String(i === k)); t.tabIndex = i === k ? 0 : -1; });
@@ -22,15 +22,13 @@
     const tv = $("cfg-tv").parentNode; tv.classList.remove("pulse"); void tv.offsetWidth; tv.classList.add("pulse"); };
   let resume = "";
   function calc() {
-    z.querySelectorAll(".cfg-p[data-base]").forEach(p => { if (p.id !== "q-p") p.textContent = nf(prix(p)) + " €"; });
-    $("q-n").textContent = q; $("q-p").textContent = nf(q * P.dossier * sol()) + " €";
+    z.querySelectorAll(".cfg-p[data-base]").forEach(p => { p.textContent = nf(prix(p)) + " €"; });
     if (mode === 0) {
       const d = $("o-diag").checked, pl = $("o-plan").checked, pr = $("o-pres").checked;
       let tot = [["o-diag", P.diag], ["o-plan", P.plan], ["o-pres", P.pres]].reduce((a, [id, v]) => a + ($(id).checked ? v * sol() : 0), 0);
-      tot += q * P.dossier * sol();
-      z.querySelectorAll("#p-carte .cfg-l").forEach(l => { const c = l.querySelector("input"); l.classList.toggle("on", c ? c.checked : q > 0); });
+      z.querySelectorAll("#p-carte .cfg-l").forEach(l => { const c = l.querySelector("input"); l.classList.toggle("on", c && c.checked); });
       $("cfg-tl").textContent = "Total à la carte"; $("cfg-ts").textContent = "Prix nets, sans TVA en sus" + (sol() < 1 ? ", tarif solidaire appliqué." : ".");
-      const choix = [d && "diagnostic financier", pl && "plan de financement", pr && "présentation en conseil", q && q + " dossier" + (q > 1 ? "s" : "") + " de subvention"].filter(Boolean);
+      const choix = [d && "diagnostic financier", pl && "plan de financement", pr && "présentation en conseil"].filter(Boolean);
       resume = "Formule à la carte : " + (choix.length ? choix.join(", ") : "rien de coché") + ". Total indiqué : " + nf(tot) + " €" + (sol() < 1 ? " (tarif solidaire)" : "") + ".";
       $("cfg-go").classList.toggle("off", !choix.length);
       anim(tot);
@@ -48,8 +46,6 @@
   }
   z.addEventListener("change", calc);
   $("cfg-n").addEventListener("input", calc);
-  $("q-plus").addEventListener("click", () => { q = Math.min(9, q + 1); calc(); });
-  $("q-moins").addEventListener("click", () => { q = Math.max(0, q - 1); calc(); });
   $("cfg-go").addEventListener("click", () => { try { sessionStorage.setItem("pellucid-demande", JSON.stringify({ sujet: "offre", message: resume, commune: localStorage.getItem("pellucid-commune") || undefined })); } catch (e) {} });
   $("o-diag").checked = true; choisir(0);
 })();
