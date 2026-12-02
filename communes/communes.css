@@ -35,3 +35,8 @@
 .cm-deps b{font-family:var(--pl-display);font-size:24px}.cm-deps small{opacity:.75}
 .cm .cm-deps{padding:0!important;margin:8px 0 18px!important}.cm .cm-deps li{margin:0}.cm .cm-deps a,.cm .cm-deps a *{background-image:none!important;text-decoration:none!important}.cm .cm-deps a:hover b{color:#8A5043}
 .cm-plein .dk-corps{grid-column:1/-1;max-width:none}.cm .cm-liste{display:grid!important}
+.cm .dk-hero .cm-btns-h{margin:6px 0 0}
+.cm .dk-hero .cm-btn{color:#F5F1E8!important;border-color:rgba(245,241,232,.55)}
+.cm .dk-hero .cm-btn.p{background:#E9B65C;color:#172E3A!important;border-color:#E9B65C}
+.cm .dk-hero .cm-btn:hover{box-shadow:0 8px 18px rgba(0,0,0,.25)}
+[data-theme=dark] .cm .dk-hero .cm-btn.p{background:#E9B65C;color:#172E3A!important}

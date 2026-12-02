@@ -1,6 +1,7 @@
 """Pages statiques « Les finances de [commune] », lisibles par les moteurs de recherche et les IA.
 
-Pilote : Hérault. Usage : python3 outils/pages-communes.py 34 [30 11 ...]
+Usage : python3 outils/pages-communes.py tous   (toutes les communes de 200 à 3 499 habitants)
+       python3 outils/pages-communes.py 34 [30 11 ...]   ou   --seule INSEE
 Écrit communes/<slug>-<insee>.html, communes/<departement>.html, communes/communes.css
 et sitemap-communes.xml. Pas de score de fragilité sur ces pages (décision du 2026-12-02).
 """
@@ -19,6 +20,7 @@ C = json.loads((R / "carte-departements.json").read_text())
 inf = lambda b: zlib.decompress(base64.b64decode(b))
 communes = json.loads(inf(P["communes_z"])); N = len(communes); ANS = P["annees"]; NY = len(ANS); A = ANS[-1]
 EPCI = {i: n for i, (s, n) in enumerate(P["epci"])}
+if "tous" in DEPS_DEMANDES: DEPS_DEMANDES = sorted({x["c"][:2] for x in communes})
 
 # --- séries (même décodage qu'observer.html)
 S = P["series"]; buf = inf(S["z"]); ex = json.loads(inf(S["ex_z"]))
@@ -64,7 +66,7 @@ def de(n):
     if n.startswith("Les "): return "des " + n[4:]
     if re.match(r"L['’]", n): return "de " + n
     return ("d'" if re.match(r"[AEIOUYHÀÂÉÈÊËÎÏÔÖÙÛÜŒÆ]", n, re.I) else "de ") + n
-ART_DEP = {"Ariège": "l'", "Aude": "l'", "Aveyron": "l'", "Gard": "le ", "Haute-Garonne": "la ", "Gers": "le ", "Hérault": "l'", "Lot": "le ", "Lozère": "la ", "Hautes-Pyrénées": "les ", "Pyrénées-Orientales": "les ", "Tarn": "le ", "Tarn-et-Garonne": "le "}
+ART_DEP = {'Ain': "l'", 'Aisne': "l'", 'Allier': "l'", 'Alpes-Maritimes': 'les ', 'Alpes-de-Haute-Provence': 'les ', 'Ardennes': 'les ', 'Ardèche': "l'", 'Ariège': "l'", 'Aube': "l'", 'Aude': "l'", 'Aveyron': "l'", 'Bas-Rhin': 'le ', 'Bouches-du-Rhône': 'les ', 'Calvados': 'le ', 'Cantal': 'le ', 'Charente': 'la ', 'Charente-Maritime': 'la ', 'Cher': 'le ', 'Corrèze': 'la ', 'Corse-du-Sud': 'la ', 'Creuse': 'la ', "Côte-d'Or": 'la ', "Côtes-d'Armor": 'les ', 'Deux-Sèvres': 'les ', 'Dordogne': 'la ', 'Doubs': 'le ', 'Drôme': 'la ', 'Essonne': "l'", 'Eure': "l'", 'Eure-et-Loir': "l'", 'Finistère': 'le ', 'Gard': 'le ', 'Gers': 'le ', 'Gironde': 'la ', 'Haut-Rhin': 'le ', 'Haute-Corse': 'la ', 'Haute-Garonne': 'la ', 'Haute-Loire': 'la ', 'Haute-Marne': 'la ', 'Haute-Savoie': 'la ', 'Haute-Saône': 'la ', 'Haute-Vienne': 'la ', 'Hautes-Alpes': 'les ', 'Hautes-Pyrénées': 'les ', 'Hauts-de-Seine': 'les ', 'Hérault': "l'", 'Ille-et-Vilaine': "l'", 'Indre': "l'", 'Indre-et-Loire': "l'", 'Isère': "l'", 'Jura': 'le ', 'Landes': 'les ', 'Loir-et-Cher': 'le ', 'Loire': 'la ', 'Loire-Atlantique': 'la ', 'Loiret': 'le ', 'Lot': 'le ', 'Lot-et-Garonne': 'le ', 'Lozère': 'la ', 'Maine-et-Loire': 'le ', 'Manche': 'la ', 'Marne': 'la ', 'Mayenne': 'la ', 'Meurthe-et-Moselle': 'la ', 'Meuse': 'la ', 'Morbihan': 'le ', 'Moselle': 'la ', 'Nièvre': 'la ', 'Nord': 'le ', 'Oise': "l'", 'Orne': "l'", 'Pas-de-Calais': 'le ', 'Puy-de-Dôme': 'le ', 'Pyrénées-Atlantiques': 'les ', 'Pyrénées-Orientales': 'les ', 'Rhône': 'le ', 'Sarthe': 'la ', 'Savoie': 'la ', 'Saône-et-Loire': 'la ', 'Seine-Maritime': 'la ', 'Seine-et-Marne': 'la ', 'Somme': 'la ', 'Tarn': 'le ', 'Tarn-et-Garonne': 'le ', 'Territoire de Belfort': 'le ', "Val-d'Oise": 'le ', 'Val-de-Marne': 'le ', 'Var': 'le ', 'Vaucluse': 'le ', 'Vendée': 'la ', 'Vienne': 'la ', 'Vosges': 'les ', 'Yonne': "l'", 'Yvelines': 'les '}
 def dep_le(d):
     """« l'Hérault », « le Gard », « les Pyrénées-Orientales »."""
     return ART_DEP.get(d, "") + d
@@ -146,12 +148,11 @@ def page(i, voisins):
         {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": r}} for q, r in faq]}]}
     vois = "".join(f'<li><a href="communes/{slug(communes[j]["n"])}-{communes[j]["c"]}.html">{e(communes[j]["n"])}</a></li>' for j in voisins[:24])
     corps = f'''<article class="art dk cm">
-  <header class="dk-hero"><div class="dk-hero-t"><p class="crumb"><a href="index.html">Accueil</a> · <a href="communes/">Communes</a> · <a href="communes/{slug(dep)}.html">{e(dep)}</a></p><h1>Les finances <em>{e(de(n))}</em></h1><p class="chapo">{e(dep)} · {NB(pop)} habitants{(" · " + e(ep)) if ep else ""}. Comptes {ANS[0]} à {A}, comparés aux communes de {e(st)}.</p><div class="meta"><span>Données : DGFiP, exercice {A}</span></div></div>
+  <header class="dk-hero"><div class="dk-hero-t"><p class="crumb"><a href="index.html">Accueil</a> · <a href="communes/">Communes</a> · <a href="communes/{slug(dep)}.html">{e(dep)}</a></p><h1>Les finances <em>{e(de(n))}</em></h1><p class="chapo">{e(dep)} · {NB(pop)} habitants{(" · " + e(ep)) if ep else ""}. Comptes {ANS[0]} à {A}, comparés aux communes de {e(st)}.</p><div class="cm-btns cm-btns-h"><a class="cm-btn p" href="observer.html#fiche-{c['c']}">Voir la fiche A4</a><a class="cm-btn" href="observer.html#commune-{c['c']}">Explorer dans Observer</a><a class="cm-btn" href="index.html#atelier">Télécharger ses graphiques</a></div><div class="meta"><span>Données : DGFiP, exercice {A}</span></div></div>
   <div class="dk-ill"><svg viewBox="0 0 340 220" aria-hidden="true"><path d="M0 206c56-16 112-16 170-6s114 10 170-4v24H0z" fill="#78A995" opacity=".45"/><g class="a-p" style="--k:0"><rect x="96" y="96" width="148" height="104" fill="#F5F1E8"/><path d="M84 100l86-50 86 50z" fill="#D77D68"/><rect x="158" y="64" width="24" height="20" rx="10" fill="#F5F1E8"/><circle cx="170" cy="74" r="5.5" fill="#172E3A"/><rect x="112" y="116" width="20" height="28" rx="10" fill="#172E3A" opacity=".85"/><rect x="208" y="116" width="20" height="28" rx="10" fill="#172E3A" opacity=".85"/><rect x="155" y="146" width="30" height="54" rx="15" fill="#172E3A"/><line x1="170" y1="50" x2="170" y2="22" stroke="#F5F1E8" stroke-width="3"/><rect x="171" y="22" width="8" height="14" fill="#3E7CB1"/><rect x="179" y="22" width="8" height="14" fill="#F5F1E8"/><rect x="187" y="22" width="8" height="14" fill="#C2412D"/></g><g class="a-p" style="--k:2"><rect x="262" y="150" width="14" height="50" rx="2" fill="#E9B65C"/><rect x="282" y="128" width="14" height="72" rx="2" fill="#78A995"/><rect x="302" y="104" width="14" height="96" rx="2" fill="#3E7CB1"/></g></svg></div></header>
   <nav class="dk-toc" aria-label="Sommaire"><b>Sommaire</b><a href="communes/{slug(n)}-{c['c']}.html#chiffres-cles" style="--i:0">Les chiffres clés</a><a href="communes/{slug(n)}-{c['c']}.html#evolution" style="--i:1">L'évolution</a><a href="communes/{slug(n)}-{c['c']}.html#budget" style="--i:2">Le budget poste par poste</a><a href="communes/{slug(n)}-{c['c']}.html#questions" style="--i:3">Questions fréquentes</a>{f'<a href="communes/{slug(n)}-{c["c"]}.html#voisines" style="--i:4">Communes voisines</a>' if vois else ""}</nav>
   <div class="dk-corps">
 <p class="cm-intro">{" ".join(e(x) for x in ph)}</p>
-<div class="cm-btns"><a class="cm-btn p" href="observer.html#fiche-{c['c']}">Voir la fiche A4</a><a class="cm-btn" href="observer.html#commune-{c['c']}">Explorer dans Observer</a><a class="cm-btn" href="index.html#atelier">Télécharger ses graphiques</a></div>
 
 <h2 id="chiffres-cles">Les chiffres clés {A}</h2>
 <div class="cm-tuiles">{tuiles}</div>
@@ -223,7 +224,7 @@ if not SEULE:
     nb = sum(v["n"] for _, v in deps)
     blocs = "".join(f'<li><a href="communes/{v["f"]}"><b>{e(v["nom"])}</b> <small>{k} · {v["n"]} communes</small></a></li>' for k, v in deps)
     urli = f"{BASE}communes/"
-    corps = f'''<article class="art dk cm cm-plein"><header class="dk-hero"><div class="dk-hero-t"><p class="crumb"><a href="index.html">Accueil</a> · Communes</p><h1>Une page pour <em>chaque commune</em></h1><p class="chapo">Les comptes de {nb} communes de 200 à 3 499 habitants, de {ANS[0]} à {A}, comparés à la moyenne des communes de même taille. Le service s'étend département par département.</p></div></header><div class="dk-corps"><h2>Départements couverts</h2><ul class="cm-deps">{blocs}</ul><p>Votre commune n'y est pas encore ? Ses comptes sont déjà dans <a href="observer.html">Observer</a>, pour toutes les communes de France de cette taille.</p><p class="cm-src">Source : DGFiP, comptes individuels des communes ; traitements Ma Petite Commune.</p></div></article>'''
+    corps = f'''<article class="art dk cm cm-plein"><header class="dk-hero"><div class="dk-hero-t"><p class="crumb"><a href="index.html">Accueil</a> · Communes</p><h1>Une page pour <em>chaque commune</em></h1><p class="chapo">Les comptes de {nb} communes de 200 à 3 499 habitants, de {ANS[0]} à {A}, comparés à la moyenne des communes de même taille. Choisissez un département.</p></div></header><div class="dk-corps"><h2>Départements couverts</h2><ul class="cm-deps">{blocs}</ul>{"" if len(deps) >= 94 else '<p>Votre commune n\'y est pas encore ? Ses comptes sont déjà dans <a href="observer.html">Observer</a>, pour toutes les communes de France de cette taille.</p>'}<p class="cm-src">Source : DGFiP, comptes individuels des communes ; traitements Ma Petite Commune.</p></div></article>'''
     (out / "index.html").write_text(assembler("Les finances de chaque petite commune, département par département", f"Une page par commune de 200 à 3 499 habitants : comptes {ANS[0]} à {A}, épargne, dette, investissement, comparés à la moyenne des communes de même taille.", urli, corps))
     urls = [urli] + [f"{BASE}communes/{v['f']}" for _, v in deps] + [f"{BASE}communes/{x['f']}" for x in LISTE["communes"]]
     (R / "sitemap-communes.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
