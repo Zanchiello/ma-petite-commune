@@ -107,11 +107,11 @@ def courbe(i, m, titre, fmt):
     ligne = lambda p: " ".join(f"{'M' if j == 0 else 'L'}{X(k):.1f} {Y(x):.1f}" for j, (k, x) in enumerate(p))
     s = f'<svg class="cm-courbe" viewBox="0 0 {W} {H + 10}" role="img" aria-label="{e(titre)} de 2018 à {A}, comparé à la moyenne des communes de même taille">'
     for t in (lo, (lo + hi) / 2, hi):
-        s += f'<line x1="{L}" x2="{W - 10}" y1="{Y(t):.1f}" y2="{Y(t):.1f}" stroke="#E4DDCF"/><text x="{L - 6}" y="{Y(t) + 4:.1f}" text-anchor="end">{e(fmt(t))}</text>'
+        s += f'<line x1="{L}" x2="{W - 10}" y1="{Y(t):.1f}" y2="{Y(t):.1f}" style="stroke:var(--cm-grille,#E4DDCF)"/><text x="{L - 6}" y="{Y(t) + 4:.1f}" text-anchor="end">{e(fmt(t))}</text>'
     for k, an in enumerate(ANS): s += f'<text x="{X(k):.1f}" y="{B + 20}" text-anchor="middle">{an}</text>'
     s += f'<path d="{ligne(pm)}" fill="none" stroke="#D77D68" stroke-width="2.5" stroke-dasharray="6 5"/>'
-    s += f'<path class="cm-trait" pathLength="1" d="{ligne(pts)}" fill="none" stroke="#172E3A" stroke-width="3.2" stroke-linejoin="round"/>'
-    k, x = pts[-1]; s += f'<circle cx="{X(k):.1f}" cy="{Y(x):.1f}" r="5" fill="#E9B65C" stroke="#172E3A" stroke-width="2"/></svg>'
+    s += f'<path class="cm-trait" pathLength="1" d="{ligne(pts)}" fill="none" style="stroke:var(--cm-ligne,#172E3A)" stroke-width="3.2" stroke-linejoin="round"/>'
+    k, x = pts[-1]; s += f'<circle cx="{X(k):.1f}" cy="{Y(x):.1f}" r="5" fill="#E9B65C" style="stroke:var(--cm-ligne,#172E3A)" stroke-width="2"/></svg>'
     return s
 
 def page(i, voisins):
