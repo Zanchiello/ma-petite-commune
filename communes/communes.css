@@ -1,0 +1,30 @@
+/* Pages « Les finances de [commune] » (outils/pages-communes.py) */
+.cm .dk-corps{max-width:980px}
+.cm-intro{font-size:19px;line-height:1.6;margin:0 0 18px}
+.cm-btns{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 8px}
+.cm-btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid currentColor;font-weight:700;text-decoration:none;color:inherit;transition:transform .2s,box-shadow .2s}
+.cm .cm-btn{background-image:none!important;text-decoration:none!important}
+.cm .cm-btn.p{background:#172E3A;color:#F5F1E8!important;border-color:#172E3A}
+.cm-btn:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(23,46,58,.15)}
+.cm-tuiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0 6px}
+.cm-t{background:var(--pl-card,#fff);border:1px solid rgba(23,46,58,.12);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:2px;position:relative;overflow:hidden}
+.cm-t::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:#E9B65C}
+.cm-t:nth-child(2)::before{background:#78A995}.cm-t:nth-child(3)::before{background:#D77D68}.cm-t:nth-child(4)::before{background:#3E7CB1}.cm-t:nth-child(5)::before{background:#172E3A}.cm-t:nth-child(6)::before{background:#8A5043}
+.cm-t span{font-size:14px;font-weight:700}
+.cm-t b{font-family:var(--pl-display);font-size:30px;font-weight:600;line-height:1.15}
+.cm-t small{font-size:13.5px;opacity:.8}.cm-t em{font-style:normal;font-size:13px;font-weight:700;color:#8A5043;min-height:1.2em}
+.cm-t i{font-style:normal;font-size:12.5px;opacity:.7;margin-top:4px;line-height:1.4}
+.cm-deux{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;align-items:start}
+.cm-deux figure{margin:0;background:var(--pl-card,#fff);border:1px solid rgba(23,46,58,.12);border-radius:16px;padding:12px 14px}
+.cm-deux figcaption{font-weight:800;font-size:15px;margin-bottom:4px}
+.cm-courbe{width:100%;height:auto;display:block}.cm-courbe text{font:12px var(--pl-body);fill:currentColor;opacity:.75}
+.cm-trait{stroke-dasharray:1;stroke-dashoffset:1;animation:cmTrait 1.4s ease .2s forwards}
+@keyframes cmTrait{to{stroke-dashoffset:0}}
+.cm-leg{font-size:14px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+.cm-leg span{display:inline-block;width:22px;height:0;border-top:3px solid #172E3A;margin-right:-8px}.cm-leg span.b{border-top:3px dashed #D77D68}
+.cm .t td.n,.cm .t th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cm-q{border-bottom:1px solid rgba(23,46,58,.15);padding:12px 0}.cm-q summary{font-weight:700;cursor:pointer;font-size:17px}.cm-q p{margin:8px 0 0}
+.cm-vois,.cm-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 18px;padding-left:18px}.cm-vois li,.cm-liste li{margin:3px 0;break-inside:avoid}.cm-liste small{opacity:.7}
+.cm-src{font-size:13.5px;opacity:.8;margin-top:24px}
+[data-theme=dark] .cm-btn.p{background:#F5F1E8;color:#172E3A;border-color:#F5F1E8}
+@media (prefers-reduced-motion:reduce){.cm-trait{animation:none;stroke-dashoffset:0}}
