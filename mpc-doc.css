@@ -138,3 +138,9 @@ a.dk-carte:focus-visible{outline:3px solid var(--mpc-terra-txt);outline-offset:3
 @media (hover:hover) and (prefers-reduced-motion:no-preference){.dk-ac:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(23,46,58,.13),inset 0 -4px 0 var(--mpc-terra)}.dk-ac:hover .dk-lire i{transform:translateX(6px)}.dk-ac:hover .dk-ac-v svg{animation:dkTilt .6s ease both}}
 @media (prefers-reduced-motion:no-preference){.dk-art .dk-vig{animation:dkPop .7s cubic-bezier(.2,.8,.2,1.2) .2s both}}
 .dk-vig{align-self:center}.dk-vig svg{width:100%;max-width:320px}
+
+.dk-comm{display:flex;gap:18px;align-items:flex-start;margin:34px 0 26px;padding:20px 22px;border-radius:18px;background:var(--pl-panel,#F5F1E8);border:1px solid var(--pl-line);border-left:6px solid #78A995}
+.dk-comm-i{flex:none;width:64px;height:56px}
+.dk-comm p{margin:0 0 8px}.dk-comm-k{font-family:var(--pl-display);font-weight:700;font-size:22px}
+.dk-comm-l{display:flex;flex-wrap:wrap;gap:8px 22px;margin:4px 0 0!important}.dk-comm-l a{font-weight:700}
+@media (max-width:560px){.dk-comm{flex-direction:column;gap:10px}}

@@ -64,6 +64,14 @@ def de(n):
     if n.startswith("Les "): return "des " + n[4:]
     if re.match(r"L['’]", n): return "de " + n
     return ("d'" if re.match(r"[AEIOUYHÀÂÉÈÊËÎÏÔÖÙÛÜŒÆ]", n, re.I) else "de ") + n
+ART_DEP = {"Ariège": "l'", "Aude": "l'", "Aveyron": "l'", "Gard": "le ", "Haute-Garonne": "la ", "Gers": "le ", "Hérault": "l'", "Lot": "le ", "Lozère": "la ", "Hautes-Pyrénées": "les ", "Pyrénées-Orientales": "les ", "Tarn": "le ", "Tarn-et-Garonne": "le "}
+def dep_le(d):
+    """« l'Hérault », « le Gard », « les Pyrénées-Orientales »."""
+    return ART_DEP.get(d, "") + d
+def dep_de(d):
+    """« de l'Hérault », « du Gard », « des Pyrénées-Orientales »."""
+    a = ART_DEP.get(d)
+    return {"le ": "du ", "les ": "des "}.get(a, "de " + (a or "")) + d
 def compare(v, m, mode):
     if v is None or m is None or np.isnan(v): return ""
     if mode == "pt":
@@ -138,7 +146,7 @@ def page(i, voisins):
         {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": r}} for q, r in faq]}]}
     vois = "".join(f'<li><a href="communes/{slug(communes[j]["n"])}-{communes[j]["c"]}.html">{e(communes[j]["n"])}</a></li>' for j in voisins[:24])
     corps = f'''<article class="art dk cm">
-  <header class="dk-hero"><div class="dk-hero-t"><p class="crumb"><a href="index.html">Accueil</a> · <a href="communes/{slug(dep)}.html">Communes · {e(dep)}</a></p><h1>Les finances <em>{e(de(n))}</em></h1><p class="chapo">{e(dep)} · {NB(pop)} habitants{(" · " + e(ep)) if ep else ""}. Comptes {ANS[0]} à {A}, comparés aux communes de {e(st)}.</p><div class="meta"><span>Données : DGFiP, exercice {A}</span></div></div>
+  <header class="dk-hero"><div class="dk-hero-t"><p class="crumb"><a href="index.html">Accueil</a> · <a href="communes/">Communes</a> · <a href="communes/{slug(dep)}.html">{e(dep)}</a></p><h1>Les finances <em>{e(de(n))}</em></h1><p class="chapo">{e(dep)} · {NB(pop)} habitants{(" · " + e(ep)) if ep else ""}. Comptes {ANS[0]} à {A}, comparés aux communes de {e(st)}.</p><div class="meta"><span>Données : DGFiP, exercice {A}</span></div></div>
   <div class="dk-ill"><svg viewBox="0 0 340 220" aria-hidden="true"><path d="M0 206c56-16 112-16 170-6s114 10 170-4v24H0z" fill="#78A995" opacity=".45"/><g class="a-p" style="--k:0"><rect x="96" y="96" width="148" height="104" fill="#F5F1E8"/><path d="M84 100l86-50 86 50z" fill="#D77D68"/><rect x="158" y="64" width="24" height="20" rx="10" fill="#F5F1E8"/><circle cx="170" cy="74" r="5.5" fill="#172E3A"/><rect x="112" y="116" width="20" height="28" rx="10" fill="#172E3A" opacity=".85"/><rect x="208" y="116" width="20" height="28" rx="10" fill="#172E3A" opacity=".85"/><rect x="155" y="146" width="30" height="54" rx="15" fill="#172E3A"/><line x1="170" y1="50" x2="170" y2="22" stroke="#F5F1E8" stroke-width="3"/><rect x="171" y="22" width="8" height="14" fill="#3E7CB1"/><rect x="179" y="22" width="8" height="14" fill="#F5F1E8"/><rect x="187" y="22" width="8" height="14" fill="#C2412D"/></g><g class="a-p" style="--k:2"><rect x="262" y="150" width="14" height="50" rx="2" fill="#E9B65C"/><rect x="282" y="128" width="14" height="72" rx="2" fill="#78A995"/><rect x="302" y="104" width="14" height="96" rx="2" fill="#3E7CB1"/></g></svg></div></header>
   <nav class="dk-toc" aria-label="Sommaire"><b>Sommaire</b><a href="communes/{slug(n)}-{c['c']}.html#chiffres-cles" style="--i:0">Les chiffres clés</a><a href="communes/{slug(n)}-{c['c']}.html#evolution" style="--i:1">L'évolution</a><a href="communes/{slug(n)}-{c['c']}.html#budget" style="--i:2">Le budget poste par poste</a><a href="communes/{slug(n)}-{c['c']}.html#questions" style="--i:3">Questions fréquentes</a>{f'<a href="communes/{slug(n)}-{c["c"]}.html#voisines" style="--i:4">Communes voisines</a>' if vois else ""}</nav>
   <div class="dk-corps">
@@ -185,6 +193,7 @@ def assembler(titre, desc, url, corps, ld=None):
     return tete + corps + pied
 
 out = R / "communes"; out.mkdir(exist_ok=True)
+LISTE = json.loads((out / "liste.json").read_text()) if (out / "liste.json").exists() else {"deps": {}, "communes": []}
 sm = []
 for d in DEPS_DEMANDES:
     idx = [i for i, c in enumerate(communes) if c["c"].startswith(d) and c["s"] in (2, 3, 4)]
@@ -201,7 +210,20 @@ for d in DEPS_DEMANDES:
     # page du département
     liste = "".join(f'<li><a href="communes/{slug(communes[i]["n"])}-{communes[i]["c"]}.html">{e(communes[i]["n"])}</a> <small>{NB(communes[i]["p"])} hab.</small></li>' for i in sorted(idx, key=lambda i: slug(communes[i]["n"])))
     urld = f"{BASE}communes/{slug(dep)}.html"
-    corps = f'''<article class="art dk cm"><header class="dk-hero"><div class="dk-hero-t"><p class="crumb"><a href="index.html">Accueil</a> · Communes</p><h1>Les finances des communes <em>{e(de(dep)[2:] if de(dep).startswith("d'") else dep)}</em></h1><p class="chapo">{len(idx)} communes de 200 à 3 499 habitants dans le département {e(de(dep))} : leurs comptes {ANS[0]} à {A}, commune par commune.</p></div></header><div class="dk-corps"><ul class="cm-liste">{liste}</ul><p class="cm-src">Source : DGFiP, comptes individuels des communes ; traitements Ma Petite Commune.</p></div></article>'''
-    (out / f"{slug(dep)}.html").write_text(assembler(f"Finances des communes de moins de 3 500 habitants · {dep}", f"Les comptes des {len(idx)} communes de 200 à 3 499 habitants du département {de(dep)}, de {ANS[0]} à {A}, comparés aux communes de même taille.", urld, corps)); sm.append(urld)
+    corps = f'''<article class="art dk cm cm-plein"><header class="dk-hero"><div class="dk-hero-t"><p class="crumb"><a href="index.html">Accueil</a> · <a href="communes/">Communes</a> · {e(dep)}</p><h1>Les finances des communes <em>{e(dep_de(dep))}</em></h1><p class="chapo">{len(idx)} communes de 200 à 3 499 habitants dans {e(dep_le(dep))}&#8239;: leurs comptes {ANS[0]} à {A}, commune par commune.</p></div></header><div class="dk-corps"><ul class="cm-liste">{liste}</ul><p class="cm-src">Source : DGFiP, comptes individuels des communes ; traitements Ma Petite Commune.</p></div></article>'''
+    (out / f"{slug(dep)}.html").write_text(assembler(f"Finances des communes de moins de 3 500 habitants · {dep}", f"Les comptes des {len(idx)} communes de 200 à 3 499 habitants {dep_de(dep)}, de {ANS[0]} à {A}, comparés aux communes de même taille.", urld, corps)); sm.append(urld)
     print(dep, len(idx), "pages")
-if not SEULE: (R / "sitemap-communes.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{u}</loc></url>\n" for u in sm) + "</urlset>\n")
+    LISTE["deps"][d] = {"nom": dep, "f": f"{slug(dep)}.html", "n": len(idx)}
+    LISTE["communes"] = [x for x in LISTE["communes"] if not x["c"].startswith(d)] + [{"c": communes[i]["c"], "n": communes[i]["n"], "f": f"{slug(communes[i]['n'])}-{communes[i]['c']}.html", "d": d} for i in idx]
+if not SEULE:
+    # liste de toutes les pages publiées (tous départements, pas seulement ceux de ce lancement)
+    LISTE["communes"].sort(key=lambda x: slug(x["n"]))
+    (out / "liste.json").write_text(json.dumps(LISTE, ensure_ascii=False, separators=(",", ":")))
+    deps = sorted(LISTE["deps"].items())
+    nb = sum(v["n"] for _, v in deps)
+    blocs = "".join(f'<li><a href="communes/{v["f"]}"><b>{e(v["nom"])}</b> <small>{k} · {v["n"]} communes</small></a></li>' for k, v in deps)
+    urli = f"{BASE}communes/"
+    corps = f'''<article class="art dk cm cm-plein"><header class="dk-hero"><div class="dk-hero-t"><p class="crumb"><a href="index.html">Accueil</a> · Communes</p><h1>Une page pour <em>chaque commune</em></h1><p class="chapo">Les comptes de {nb} communes de 200 à 3 499 habitants, de {ANS[0]} à {A}, comparés à la moyenne des communes de même taille. Le service s'étend département par département.</p></div></header><div class="dk-corps"><h2>Départements couverts</h2><ul class="cm-deps">{blocs}</ul><p>Votre commune n'y est pas encore ? Ses comptes sont déjà dans <a href="observer.html">Observer</a>, pour toutes les communes de France de cette taille.</p><p class="cm-src">Source : DGFiP, comptes individuels des communes ; traitements Ma Petite Commune.</p></div></article>'''
+    (out / "index.html").write_text(assembler("Les finances de chaque petite commune, département par département", f"Une page par commune de 200 à 3 499 habitants : comptes {ANS[0]} à {A}, épargne, dette, investissement, comparés à la moyenne des communes de même taille.", urli, corps))
+    urls = [urli] + [f"{BASE}communes/{v['f']}" for _, v in deps] + [f"{BASE}communes/{x['f']}" for x in LISTE["communes"]]
+    (R / "sitemap-communes.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
