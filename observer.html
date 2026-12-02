@@ -1963,7 +1963,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let pdClosed = false;
 try { pdClosed = sessionStorage.getItem('pellucid-pd-ferme') === '1'; } catch (e) {}
 // Départements dont les communes ont une page statique (outils/pages-communes.py)
-const PAGES_DEP = new Set(['34']);
+const PAGES_DEP = new Set(['30', '34']);
 function updatePdBar() {
   const bar = $('pd-bar'), c = st.sel; const vl = $('vases-link'); if (vl && c) vl.href = 'vases-communicants.html#commune-' + c.c; const pg = $('page-link'); if (pg) { const ok = c && PAGES_DEP.has(c.c.slice(0, 2)); pg.hidden = !ok; if (ok) pg.href = 'communes/' + c.n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + c.c + '.html'; }
   if (!bar) return;
