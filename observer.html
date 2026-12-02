@@ -2509,7 +2509,7 @@ function openFiche() {
   $('fc-hist-t').textContent = `Position dans la strate · ${FIS_NAME[m]}`; fisHist(c, k, 'fc-');
   const cn = val('cafn', c.i, NY - 1), sol = cn < 0;
   $('fc-next').innerHTML = `<b>Aller plus loin avec Ma Petite Commune</b>Un pré-diagnostic commenté de ${c.n}, gratuit et sans engagement, puis si besoin un diagnostic financier complet présenté au conseil municipal.`
-    + (sol ? ` Épargne nette négative en ${Y[NY - 1]} : <b style="display:inline;font-size:inherit">tarif solidaire à moitié prix</b> (diagnostic 195 € au lieu de 390 €).` : ' Diagnostic financier : 390 €, prix unique.')
+    + (sol ? ` Épargne nette négative en ${Y[NY - 1]} : <b style="display:inline;font-size:inherit">tarif solidaire à moitié prix</b> (diagnostic 145 € au lieu de 290 €).` : ' Diagnostic financier : 290 €, prix unique.')
     + ' Demande sur la page « Contact » du site Ma Petite Commune.';
   const date = new Date().toLocaleDateString('fr-FR'), ed = `Édité le ${date} · Ma Petite Commune, « Communes en mouvement ».`;
   $('fc-src1').textContent = `Source : DGFiP, comptes individuels des communes (budget principal). Strates : DGCL. ${ed}`;
