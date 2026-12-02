@@ -11,7 +11,9 @@ NBSP = "\u00a0"
 
 R = Path(__file__).resolve().parent.parent
 BASE = "https://www.commentseportentlesfinancesdemapetitecommune.com/"
-DEPS_DEMANDES = sys.argv[1:] or ["34"]
+ARGS = sys.argv[1:]
+SEULE = ARGS[ARGS.index("--seule") + 1] if "--seule" in ARGS else None
+DEPS_DEMANDES = [a for a in ARGS if a != "--seule" and a != SEULE] or ["34"]
 P = json.loads((R / "observer-data.json").read_text())
 C = json.loads((R / "carte-departements.json").read_text())
 inf = lambda b: zlib.decompress(base64.b64decode(b))
@@ -34,11 +36,15 @@ BUD = np.frombuffer(inf(B["z"]), dtype=np.int16).reshape(N, len(BY), len(BF)).as
 strate = np.array([c["s"] for c in communes])
 
 def med(m, s, an=A):
-    """Médiane des communes de la strate (France), année an : séries historiques ou postes d'Anatomie."""
+    """Moyenne simple des communes de la strate (France), année an : séries historiques ou postes d'Anatomie.
+    Choix de Nathan (2026-12-02) : la moyenne plutôt que la moyenne. La capacité de désendettement
+    exclut les communes où elle n'est pas calculable (valeur 99 et plus)."""
     k = ANS.index(an)
     if m in SER: a = SER[m][strate == s, k]
     else: a = BUD[strate == s, BY.index(an), BF.index(m)]
-    a = a[~np.isnan(a)]; return float(np.median(a)) if a.size else None
+    a = a[~np.isnan(a)]
+    if m == "cap": a = a[(a >= 0) & (a < 99)]
+    return float(a.mean()) if a.size else None
 
 MED = {}
 def medc(m, s, an=A):
@@ -62,12 +68,12 @@ def compare(v, m, mode):
     if v is None or m is None or np.isnan(v): return ""
     if mode == "pt":
         d = v - m
-        if abs(d) < .5: return "proche de la médiane"
-        return (f"{abs(d):.1f}".replace(".", ",") + f" point{'s' if abs(d) >= 2 else ''} " + ("au-dessus" if d > 0 else "au-dessous") + " de la médiane")
-    if m <= 0 or v < 0: return "au-dessus de la médiane" if v > m else "au-dessous de la médiane"
+        if abs(d) < .5: return "proche de la moyenne"
+        return (f"{abs(d):.1f}".replace(".", ",") + f" point{'s' if abs(d) >= 2 else ''} " + ("au-dessus" if d > 0 else "au-dessous") + " de la moyenne")
+    if m <= 0 or v < 0: return "au-dessus de la moyenne" if v > m else "au-dessous de la moyenne"
     r = v / m - 1
-    if abs(r) < .05: return "proche de la médiane"
-    return ("au-dessus" if r > 0 else "au-dessous") + " de la médiane (" + ("+" if r > 0 else "−") + f"{abs(r) * 100:.0f}" + NBSP + "%)"
+    if abs(r) < .05: return "proche de la moyenne"
+    return ("au-dessus" if r > 0 else "au-dessous") + " de la moyenne (" + ("+" if r > 0 else "−") + f"{abs(r) * 100:.0f}" + NBSP + "%)"
 
 IND = [  # clé, titre, format, phrase sur l'unité
     ("teb", "Taux d'épargne brute", lambda v: pc(v), "part des recettes de fonctionnement qui reste après les dépenses courantes"),
@@ -81,7 +87,7 @@ ANAT_R = [("il", "Impôts locaux"), ("ia", "Fiscalité reversée et autres impô
 ANAT_D = [("pe", "Personnel"), ("ac", "Achats et charges externes"), ("di", "Contingents et subventions versées"), ("cf", "Charges financières (intérêts)"), ("da", "Autres charges")]
 
 def courbe(i, m, titre, fmt):
-    """Petite courbe 2018-2025 : la commune et la médiane de sa strate."""
+    """Petite courbe 2018-2025 : la commune et la moyenne de sa strate."""
     v = SER[m][i]; md = [medc(m, strate[i], an) for an in ANS]
     pts = [(k, x) for k, x in enumerate(v) if not np.isnan(x)]; pm = [(k, x) for k, x in enumerate(md) if x is not None]
     if len(pts) < 2: return ""
@@ -89,7 +95,7 @@ def courbe(i, m, titre, fmt):
     W, H, L, B, T = 560, 190, 44, 160, 14
     X = lambda k: L + k * (W - L - 16) / (NY - 1); Y = lambda x: B - (x - lo) / (hi - lo) * (B - T)
     ligne = lambda p: " ".join(f"{'M' if j == 0 else 'L'}{X(k):.1f} {Y(x):.1f}" for j, (k, x) in enumerate(p))
-    s = f'<svg class="cm-courbe" viewBox="0 0 {W} {H + 10}" role="img" aria-label="{e(titre)} de 2018 à {A}, comparé à la médiane des communes de même taille">'
+    s = f'<svg class="cm-courbe" viewBox="0 0 {W} {H + 10}" role="img" aria-label="{e(titre)} de 2018 à {A}, comparé à la moyenne des communes de même taille">'
     for t in (lo, (lo + hi) / 2, hi):
         s += f'<line x1="{L}" x2="{W - 10}" y1="{Y(t):.1f}" y2="{Y(t):.1f}" stroke="#E4DDCF"/><text x="{L - 6}" y="{Y(t) + 4:.1f}" text-anchor="end">{e(fmt(t))}</text>'
     for k, an in enumerate(ANS): s += f'<text x="{X(k):.1f}" y="{B + 20}" text-anchor="middle">{an}</text>'
@@ -105,16 +111,16 @@ def page(i, voisins):
     pop = c["p"]; st = re.sub(r"(\d) (\d)", "\\1" + NBSP + "\\2", P["strates"][str(s)].replace("hab.", "habitants")); url = f"{BASE}communes/{slug(n)}-{c['c']}.html"
     # phrases factuelles
     ph = []
-    if not np.isnan(v["teb"]): ph.append(f"En {A}, {n} a dégagé une épargne brute égale à {pc(v['teb'])} de ses recettes de fonctionnement, pour une médiane de {pc(md['teb'])} parmi les communes de {st}.")
-    if not np.isnan(v["dh"]): ph.append(f"Sa dette s'élève à {eur(v['dh'])} par habitant fin {A} (médiane : {eur(md['dh'])}).")
-    if not np.isnan(v["eq"]): ph.append(f"Elle a consacré {eur(v['eq'])} par habitant à l'équipement dans l'année (médiane : {eur(md['eq'])}).")
+    if not np.isnan(v["teb"]): ph.append(f"En {A}, {n} a dégagé une épargne brute égale à {pc(v['teb'])} de ses recettes de fonctionnement, pour une moyenne de {pc(md['teb'])} parmi les communes de {st}.")
+    if not np.isnan(v["dh"]): ph.append(f"Sa dette s'élève à {eur(v['dh'])} par habitant fin {A} (moyenne : {eur(md['dh'])}).")
+    if not np.isnan(v["eq"]): ph.append(f"Elle a consacré {eur(v['eq'])} par habitant à l'équipement dans l'année (moyenne : {eur(md['eq'])}).")
     t0 = SER["teb"][i, 0]
     if not np.isnan(t0) and not np.isnan(v["teb"]): ph.append(f"En 2018, son taux d'épargne brute était de {pc(t0)}.")
     titre = f"Finances {de(n)} ({dep}) : épargne, dette, impôts {ANS[0]}-{A}"
     desc = f"Les comptes {de(n)} ({dep}, {NB(pop)} habitants) de {ANS[0]} à {A} : épargne, dette, investissement et impôts par habitant, comparés aux communes de même taille."
     capt = (lambda f: (lambda x: f(x) if cap_ok else "non calculable"))
     IND2 = [(m, t, capt(f) if m == "cap" else f, (u if (m != "cap" or cap_ok) else "épargne brute nulle ou négative : la dette ne peut pas être remboursée sur l'épargne")) for m, t, f, u in IND]
-    tuiles = "".join(f'<div class="cm-t" style="--i:{j}"><span>{e(t)}</span><b>{e(f(v[m]))}</b><small>médiane : {e(dict((x[0], x[2]) for x in IND)[m](md[m]))}</small><em>{e("" if (m == "cap" and not cap_ok) else compare(v[m], md[m], "pt" if m == "teb" else "rel"))}</em><i>{e(u)}</i></div>' for j, (m, t, f, u) in enumerate(IND2))
+    tuiles = "".join(f'<div class="cm-t" style="--i:{j}"><span>{e(t)}</span><b>{e(f(v[m]))}</b><small>moyenne : {e(dict((x[0], x[2]) for x in IND)[m](md[m]))}</small><em>{e("" if (m == "cap" and not cap_ok) else compare(v[m], md[m], "pt" if m == "teb" else "rel"))}</em><i>{e(u)}</i></div>' for j, (m, t, f, u) in enumerate(IND2))
     def lignes(lst):
         out = ""
         for m, t in lst:
@@ -122,10 +128,10 @@ def page(i, voisins):
             out += f'<tr><td>{e(t)}</td><td class="n">{eur(x)}</td><td class="n">{eur(mm)}</td></tr>'
         return out
     faq = [
-        (f"Quelle est la dette {de(n)} ?", f"Fin {A}, la dette {de(n)} représente {eur(v['dh'])} par habitant. La médiane des communes de {st} est de {eur(md['dh'])}." + (f" Au rythme de son épargne, la commune la rembourserait en {ans(v['cap'])}." if cap_ok else " Son épargne brute étant nulle ou négative en " + str(A) + ", sa capacité de désendettement ne peut pas être calculée.")),
-        (f"Quel est le taux d'épargne brute {de(n)} en {A} ?", f"{pc(v['teb'])} des recettes de fonctionnement, contre une médiane de {pc(md['teb'])} pour les communes de {st}."),
-        (f"Combien {n} investit-elle ?", f"{eur(v['eq'])} par habitant de dépenses d'équipement en {A}, pour une médiane de {eur(md['eq'])}."),
-        ("D'où viennent ces chiffres ?", f"Des comptes individuels des communes publiés par la DGFiP (budget principal), exercices {ANS[0]} à {A}, traités par Ma Petite Commune. Les médianes portent sur les communes de France métropolitaine de la même strate de population."),
+        (f"Quelle est la dette {de(n)} ?", f"Fin {A}, la dette {de(n)} représente {eur(v['dh'])} par habitant. La moyenne des communes de {st} est de {eur(md['dh'])}." + (f" Au rythme de son épargne, la commune la rembourserait en {ans(v['cap'])}." if cap_ok else " Son épargne brute étant nulle ou négative en " + str(A) + ", sa capacité de désendettement ne peut pas être calculée.")),
+        (f"Quel est le taux d'épargne brute {de(n)} en {A} ?", f"{pc(v['teb'])} des recettes de fonctionnement, contre une moyenne de {pc(md['teb'])} pour les communes de {st}."),
+        (f"Combien {n} investit-elle ?", f"{eur(v['eq'])} par habitant de dépenses d'équipement en {A}, pour une moyenne de {eur(md['eq'])}."),
+        ("D'où viennent ces chiffres ?", f"Des comptes individuels des communes publiés par la DGFiP (budget principal), exercices {ANS[0]} à {A}, traités par Ma Petite Commune. Les moyennes portent sur les communes de France métropolitaine de la même strate de population."),
     ]
     ld = {"@context": "https://schema.org", "@graph": [
         {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Accueil", "item": BASE}, {"@type": "ListItem", "position": 2, "name": f"Communes · {dep}", "item": f"{BASE}communes/{slug(dep)}.html"}, {"@type": "ListItem", "position": 3, "name": n, "item": url}]},
@@ -144,12 +150,12 @@ def page(i, voisins):
 
 <h2 id="evolution">L'évolution depuis {ANS[0]}</h2>
 <div class="cm-deux"><figure><figcaption>Taux d'épargne brute</figcaption>{courbe(i, "teb", "Taux d'épargne brute", lambda x: f"{x:.0f} %")}</figure><figure><figcaption>Dette par habitant</figcaption>{courbe(i, "dh", "Dette par habitant", lambda x: f"{round(x)} €")}</figure></div>
-<p class="cm-leg"><span class="a"></span>{e(n)} <span class="b"></span>médiane des communes de {e(st)}</p>
+<p class="cm-leg"><span class="a"></span>{e(n)} <span class="b"></span>moyenne des communes de {e(st)}</p>
 
 <h2 id="budget">Le budget de fonctionnement {A}, poste par poste</h2>
 <p>En euros par habitant, au sens de la rubrique « Anatomie d'un budget » d'Observer.</p>
-<div class="cm-deux"><div class="scroll"><table class="t"><thead><tr><th>Recettes</th><th class="n">{e(n)}</th><th class="n">Médiane</th></tr></thead><tbody>{lignes(ANAT_R)}</tbody></table></div>
-<div class="scroll"><table class="t"><thead><tr><th>Dépenses</th><th class="n">{e(n)}</th><th class="n">Médiane</th></tr></thead><tbody>{lignes(ANAT_D)}</tbody></table></div></div>
+<div class="cm-deux"><div class="scroll"><table class="t"><thead><tr><th>Recettes</th><th class="n">{e(n)}</th><th class="n">Moyenne</th></tr></thead><tbody>{lignes(ANAT_R)}</tbody></table></div>
+<div class="scroll"><table class="t"><thead><tr><th>Dépenses</th><th class="n">{e(n)}</th><th class="n">Moyenne</th></tr></thead><tbody>{lignes(ANAT_D)}</tbody></table></div></div>
 
 <h2 id="questions">Questions fréquentes</h2>
 {"".join(f'<details class="cm-q"><summary>{e(q)}</summary><p>{e(r)}</p></details>' for q, r in faq)}
@@ -158,7 +164,7 @@ def page(i, voisins):
 
 {f'<h2 id="voisines">Les autres communes de l’intercommunalité</h2><p>{e(ep or "")}</p><ul class="cm-vois">{vois}</ul>' if vois else ""}
 
-<p class="cm-src">Source : DGFiP, comptes individuels des communes, budget principal, exercices {ANS[0]} à {A} ; traitements Ma Petite Commune. Médiane : la moitié des communes de la strate est au-dessus, la moitié au-dessous. <a href="methodologie.html">Méthodologie</a>.</p>
+<p class="cm-src">Source : DGFiP, comptes individuels des communes, budget principal, exercices {ANS[0]} à {A} ; traitements Ma Petite Commune. Moyenne : moyenne simple des communes de France métropolitaine de la même strate de population. <a href="methodologie.html">Méthodologie</a>.</p>
   </div>
 </article>'''
     return n, titre, desc, url, corps, ld
@@ -187,13 +193,15 @@ for d in DEPS_DEMANDES:
     par_epci = {}
     for i in idx: par_epci.setdefault(communes[i].get("e"), []).append(i)
     for i in idx:
+        if SEULE and communes[i]["c"] != SEULE: continue
         vois = sorted([j for j in par_epci[communes[i].get("e")] if j != i], key=lambda j: communes[j]["n"])
         n, titre, desc, url, corps, ld = page(i, vois)
         (out / f"{slug(n)}-{communes[i]['c']}.html").write_text(assembler(titre, desc, url, corps, ld)); sm.append(url)
+    if SEULE: continue
     # page du département
     liste = "".join(f'<li><a href="communes/{slug(communes[i]["n"])}-{communes[i]["c"]}.html">{e(communes[i]["n"])}</a> <small>{NB(communes[i]["p"])} hab.</small></li>' for i in sorted(idx, key=lambda i: slug(communes[i]["n"])))
     urld = f"{BASE}communes/{slug(dep)}.html"
     corps = f'''<article class="art dk cm"><header class="dk-hero"><div class="dk-hero-t"><p class="crumb"><a href="index.html">Accueil</a> · Communes</p><h1>Les finances des communes <em>{e(de(dep)[2:] if de(dep).startswith("d'") else dep)}</em></h1><p class="chapo">{len(idx)} communes de 200 à 3 499 habitants dans le département {e(de(dep))} : leurs comptes {ANS[0]} à {A}, commune par commune.</p></div></header><div class="dk-corps"><ul class="cm-liste">{liste}</ul><p class="cm-src">Source : DGFiP, comptes individuels des communes ; traitements Ma Petite Commune.</p></div></article>'''
     (out / f"{slug(dep)}.html").write_text(assembler(f"Finances des communes de moins de 3 500 habitants · {dep}", f"Les comptes des {len(idx)} communes de 200 à 3 499 habitants du département {de(dep)}, de {ANS[0]} à {A}, comparés aux communes de même taille.", urld, corps)); sm.append(urld)
     print(dep, len(idx), "pages")
-(R / "sitemap-communes.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{u}</loc></url>\n" for u in sm) + "</urlset>\n")
+if not SEULE: (R / "sitemap-communes.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{u}</loc></url>\n" for u in sm) + "</urlset>\n")
