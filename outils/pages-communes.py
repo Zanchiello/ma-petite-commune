@@ -169,7 +169,7 @@ def page(i, voisins):
 <h2 id="questions">Questions fréquentes</h2>
 {"".join(f'<details class="cm-q"><summary>{e(q)}</summary><p>{e(r)}</p></details>' for q, r in faq)}
 
-<aside class="box comprendre"><span class="lab">Aller plus loin</span><h3>Un regard sur les comptes {e(de(n))}</h3><p>Ma Petite Commune propose aux élus et aux agents une lecture commentée des comptes de leur commune : diagnostic financier, préparation du budget, présentation en conseil. <a href="offre.html">Voir l'offre</a> · <a href="autre-chose.html">Nous écrire</a></p></aside>
+<aside class="box comprendre"><span class="lab">Aller plus loin</span><h3>Un regard sur les comptes {e(de(n))}</h3><p>Pendant la phase de test, Ma Petite Commune réalise gratuitement le diagnostic financier, le plan de financement et la présentation en conseil des communes qui acceptent de donner leur avis. <a href="offre.html">Participer</a> · <a href="autre-chose.html">Nous écrire</a></p></aside>
 
 {f'<h2 id="voisines">Les autres communes de l’intercommunalité</h2><p>{e(ep or "")}</p><ul class="cm-vois">{vois}</ul>' if vois else ""}
 
